@@ -1,2 +1,13 @@
+# Dipendenze principali (conversione RCC -> PDF)
 reportlab>=4.0
 asn1crypto>=1.5
+
+# Gestione sicura delle credenziali Entratel
+cryptography>=42.0
+keyring>=24.0
+
+# Automazione del Desktop Telematico
+#  - pywinauto: consigliato su Windows (automazione affidabile degli elementi nativi)
+#  - pyautogui: ripiego multipiattaforma (automazione via tastiera/coordinate)
+pywinauto>=0.6.8 ; sys_platform == "win32"
+pyautogui>=0.9.54

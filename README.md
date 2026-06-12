@@ -7,6 +7,11 @@ Il programma estrae il contenuto XML contenuto nel file `.rcc`, lo formatta in
 modo ordinato e genera un PDF per ciascun file elaborato, con una tabella
 riepilogativa dei dati principali e il contenuto XML completo.
 
+Da questa versione il programma include anche l'**automazione del Desktop
+Telematico**: può decifrare automaticamente i file `.rcc` cifrati usando le
+credenziali Entratel salvate, per poi convertirli in PDF — tutto in un unico
+flusso.
+
 ---
 
 ## ⚠️ Informazione importante sui file `.rcc`
@@ -15,15 +20,30 @@ I file `.rcc` scaricati dal portale dell'Agenzia delle Entrate sono
 **compressi e, nella maggior parte dei casi, anche CIFRATI**.
 
 - Se il file è **solo compresso** (ZIP/gzip) o è già un file **`.rel`/XML in
-  chiaro**, questo programma riesce a estrarlo e a generare il PDF.
+  chiaro**, questo programma riesce a estrarlo e a generare il PDF
+  direttamente.
 - Se il file è **cifrato**, deve prima essere decifrato con il software
   ufficiale **"Desktop Telematico"** (applicazione **Entratel**), usando il
   proprio **ambiente di sicurezza** (chiavi personali + password). Dopo la
-  decifratura si ottiene un file **`.rel`** in chiaro, che questo programma è
-  in grado di convertire in PDF.
+  decifratura si ottiene un file **`.rel`** in chiaro, che il programma converte
+  in PDF.
 
-In presenza di un file cifrato, il programma **non si blocca**: mostra un
-messaggio chiaro che spiega come procedere.
+  Per i file cifrati hai **due possibilità**:
+  1. **Decifratura automatica** (novità): attiva l'opzione apposita e configura
+     le credenziali Entratel; il programma avvia il Desktop Telematico, esegue
+     l'accesso, decifra i file e li converte automaticamente.
+  2. **Decifratura manuale**: apri tu stesso i file con il Desktop Telematico
+     per ottenere i `.rel`, poi convertili con questo programma.
+
+In ogni caso il programma **non si blocca**: se un file è cifrato e la
+decifratura automatica non è disponibile, lo segnala con un messaggio chiaro.
+
+> **Nota sull'affidabilità dell'automazione.** Il Desktop Telematico è
+> un'applicazione Java di terze parti la cui interfaccia può cambiare tra le
+> versioni. L'automazione è realizzata in modo robusto e **completamente
+> configurabile** (file `config_automazione.json`), ma in alcune versioni
+> potrebbe richiedere piccoli adattamenti o il completamento manuale di alcuni
+> passaggi. È pienamente supportata su **Windows** (con `pywinauto`).
 
 ---
 
@@ -33,9 +53,16 @@ messaggio chiaro che spiega come procedere.
 - Le librerie elencate in `requirements.txt`:
   - `reportlab` (generazione PDF)
   - `asn1crypto` (lettura dei file firmati `.p7m`)
+  - `cryptography` (cifratura sicura delle credenziali)
+  - `keyring` (salvataggio credenziali nel portachiavi del sistema)
+  - `pywinauto` *(solo Windows)* — automazione affidabile del Desktop Telematico
+  - `pyautogui` — automazione di ripiego multipiattaforma
 - **Tkinter** (interfaccia grafica): è incluso nella maggior parte delle
   installazioni di Python. Su alcune distribuzioni Linux va installato a parte
   (vedi sotto).
+- Per la **decifratura automatica**: il software ufficiale **Desktop
+  Telematico** (con applicazione **Entratel**) installato sul computer e un
+  **ambiente di sicurezza** già configurato.
 
 ---
 
@@ -78,16 +105,83 @@ pip install -r requirements.txt
    - **Passo 2 — Cartella di output**: fare clic su *"Scegli cartella di
      output…"* per indicare dove salvare i PDF. Se non si sceglie nulla, i PDF
      vengono salvati nella **stessa cartella** dei file `.rcc`.
-   - **Passo 3 — Avvia la conversione**: fare clic su *"▶ Converti in PDF"*.
+   - **Passo 3 — Decifratura automatica** *(opzionale)*: spuntare la casella
+     *"Decifra automaticamente i file .rcc cifrati con il Desktop Telematico"*
+     se si vogliono elaborare anche file cifrati (richiede credenziali Entratel
+     configurate e Desktop Telematico installato — vedi sotto).
+   - **Passo 4 — Avvia la conversione**: fare clic su *"▶ Converti in PDF"*.
 
 3. Durante l'elaborazione, la **barra di progresso** e l'**area di stato**
    mostrano l'avanzamento e l'esito di ciascun file:
    - ✔ verde = convertito con successo
-   - ⚠ giallo = file cifrato (da decifrare prima con Entratel)
-   - ✖ rosso = errore durante l'elaborazione
+   - 🔒 / ℹ️ = fase di decifratura automatica in corso
+   - ⚠ giallo = file cifrato non decifrabile automaticamente
+   - ✖ rosso = errore durante l'elaborazione o l'automazione
 
 4. Al termine, per ogni file `.rcc` convertito viene creato un file PDF con lo
    stesso nome (es. `ricevuta.rcc` → `ricevuta.pdf`).
+
+---
+
+## 🔑 Configurazione delle credenziali Entratel
+
+Per usare la **decifratura automatica** occorre salvare una sola volta le
+credenziali dell'ambiente di sicurezza Entratel:
+
+1. Fare clic sul pulsante **"🔑 Configura Credenziali Entratel"** in alto.
+2. Inserire **nome utente**, **password dell'ambiente di sicurezza** ed
+   eventuale **PIN**.
+3. Fare clic su **Salva**.
+
+Le credenziali vengono salvate in modo **sicuro**:
+
+- **Metodo preferito**: nel **portachiavi del sistema operativo** (Gestione
+  credenziali di Windows, Portachiavi di macOS, keyring di Linux). La password
+  non viene mai scritta in chiaro su disco.
+- **Metodo di ripiego** (se il portachiavi non è disponibile): in un **file
+  cifrato** con AES, protetto da una **password principale** scelta da te. Quella
+  password ti verrà richiesta quando le credenziali servono. Senza di essa il
+  file non è leggibile.
+
+Dal pulsante è anche possibile **modificare** o **eliminare** le credenziali
+salvate in qualsiasi momento.
+
+La barra in alto mostra sempre lo **stato** corrente, ad esempio:
+`Desktop Telematico: rilevato • Credenziali: salvate`.
+
+---
+
+## ⚙️ Come funziona la decifratura automatica
+
+Quando la decifratura automatica è attiva e si incontra un file cifrato, il
+programma:
+
+1. verifica che il **Desktop Telematico** sia installato;
+2. lo **avvia**;
+3. esegue l'**accesso** con le credenziali salvate;
+4. **apre/decifra** il file `.rcc`, ottenendo il file `.rel` in chiaro;
+5. **converte** il `.rel` in PDF (fase già esistente).
+
+I file **non cifrati** presenti nello stesso lotto vengono convertiti
+direttamente, senza avviare il Desktop Telematico. È quindi possibile mescolare
+file cifrati e non cifrati nella stessa operazione.
+
+### Personalizzazione (file `config_automazione.json`)
+
+Poiché l'interfaccia del Desktop Telematico varia tra le versioni, tutti i
+parametri dell'automazione sono modificabili nel file `config_automazione.json`
+(creato automaticamente al primo avvio), tra cui:
+
+- `percorsi_windows` / `percorsi_macos` / `percorsi_linux`: percorsi in cui
+  cercare l'eseguibile del Desktop Telematico;
+- `titolo_finestra`: titolo (espressione regolare) della finestra principale;
+- `attesa_avvio_app`, `attesa_login`, `attesa_decifratura`: tempi massimi di
+  attesa (in secondi);
+- `estensioni_output`: estensioni dei file decifrati da rilevare (`.rel`,
+  `.rel.p7m`).
+
+Se il Desktop Telematico è installato in un percorso non standard, basta
+aggiungerlo all'elenco dei percorsi nel file di configurazione.
 
 ---
 
@@ -104,12 +198,16 @@ pip install -r requirements.txt
 
 ```
 rcc_to_pdf_converter/
-├── app.py              # Interfaccia grafica (avvio del programma)
-├── rcc_extractor.py    # Estrazione del contenuto XML dai file .rcc
-├── pdf_generator.py    # Generazione dei file PDF
-├── requirements.txt    # Dipendenze Python
-├── README.md           # Questo file
-└── test_samples/       # File .rcc di esempio per provare il programma
+├── app.py                  # Interfaccia grafica (avvio del programma)
+├── rcc_extractor.py        # Estrazione del contenuto XML dai file .rcc
+├── pdf_generator.py        # Generazione dei file PDF
+├── credentials_manager.py  # Salvataggio sicuro delle credenziali Entratel
+├── credentials_dialog.py   # Finestra per configurare le credenziali
+├── desktop_telematico.py   # Rilevamento e automazione del Desktop Telematico
+├── config_automazione.json # Parametri configurabili dell'automazione
+├── requirements.txt        # Dipendenze Python
+├── README.md               # Questo file
+└── test_samples/           # File .rcc di esempio per provare il programma
 ```
 
 ---
@@ -138,7 +236,12 @@ nessuna — nella stessa cartella dei file `.rcc`.
 |---|---|
 | `ModuleNotFoundError: No module named 'reportlab'` | Eseguire `pip install -r requirements.txt` |
 | `No module named 'tkinter'` (Linux) | Eseguire `sudo apt-get install python3-tk` |
-| Il file non viene convertito ed è segnalato come "cifrato" | Decifrarlo prima con Desktop Telematico/Entratel |
+| Il file è segnalato come "cifrato" e non viene convertito | Attivare la decifratura automatica (con credenziali e Desktop Telematico) oppure decifrarlo manualmente con Entratel |
+| "Desktop Telematico non rilevato" | Verificare l'installazione del software; se è in un percorso non standard, aggiungerlo a `config_automazione.json` |
+| "Nessuna libreria di automazione GUI disponibile" | Eseguire `pip install pywinauto pyautogui` (su Windows) |
+| "Credenziali non disponibili" | Configurarle dal pulsante *"🔑 Configura Credenziali Entratel"* |
+| "Password principale errata" | Reinserire la password principale corretta scelta al salvataggio delle credenziali |
+| Timeout durante la decifratura | Aumentare `attesa_decifratura` in `config_automazione.json` o completare l'operazione manualmente nel Desktop Telematico |
 | Errore "Formato non riconosciuto" | Il file potrebbe essere danneggiato o non essere una ricevuta `.rcc` valida |
 
 ---
@@ -149,3 +252,13 @@ nessuna — nella stessa cartella dei file `.rcc`.
   all'Agenzia delle Entrate.
 - Non sono richiesti collegamenti a Internet: l'elaborazione avviene
   interamente sul proprio computer.
+- **Privacy e sicurezza**: le credenziali Entratel restano sul tuo computer
+  (portachiavi di sistema o file cifrato) e non vengono mai trasmesse. Per la
+  massima sicurezza è consigliato il salvataggio nel portachiavi del sistema
+  operativo.
+- **Affidabilità dell'automazione**: l'automazione del Desktop Telematico è
+  pienamente supportata su **Windows**. Trattandosi di un'applicazione di terze
+  parti, in alcune versioni potrebbe essere necessario adattare i parametri in
+  `config_automazione.json` o completare manualmente alcuni passaggi: in tal
+  caso il programma rileva comunque il file `.rel` prodotto e prosegue con la
+  conversione in PDF.

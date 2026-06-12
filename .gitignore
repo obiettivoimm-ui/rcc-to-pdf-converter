@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 test_output/
 *.pdf
+
+# Dati sensibili (le credenziali sono salvate nella home utente,
+# in ~/.convertitore_rcc, non nel progetto)
+credenziali.enc

@@ -18,7 +18,7 @@ import os
 import queue
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from rcc_extractor import (
     estrai_xml_da_rcc,
@@ -30,6 +30,9 @@ from pdf_generator import (
     costruisci_nome_pdf,
     PdfGenerationError,
 )
+import credentials_manager as cm
+from credentials_dialog import FinestraCredenziali
+import desktop_telematico as dt
 
 
 # Colori dell'interfaccia (tema sobrio in linea con i documenti istituzionali)
@@ -48,6 +51,11 @@ class ConvertitoreRccApp:
         self.coda_messaggi = queue.Queue()  # comunicazione thread -> GUI
         self.in_elaborazione = False
 
+        # Opzione: decifrare automaticamente i file cifrati con Desktop Telematico
+        self.var_auto_decifra = tk.BooleanVar(value=False)
+        # Password principale in memoria per la sessione (se serve il file cifrato)
+        self._password_principale = None
+
         self._configura_finestra()
         self._costruisci_interfaccia()
 
@@ -59,8 +67,8 @@ class ConvertitoreRccApp:
     # ------------------------------------------------------------------ #
     def _configura_finestra(self):
         self.radice.title("Convertitore RCC in PDF - Agenzia delle Entrate")
-        self.radice.geometry("760x620")
-        self.radice.minsize(680, 560)
+        self.radice.geometry("780x720")
+        self.radice.minsize(700, 640)
         self.radice.configure(bg=COLORE_SFONDO)
 
         # Stili ttk
@@ -93,6 +101,15 @@ class ConvertitoreRccApp:
         ttk.Label(intestazione,
                   text="  Converte le ricevute .rcc dell'Agenzia delle Entrate in file PDF leggibili",
                   style="Sottotitolo.TLabel").pack(anchor="w", padx=12, pady=(0, 12))
+
+        # --- Barra strumenti (credenziali / configurazione) ---
+        barra = tk.Frame(self.radice, bg="#e7edf3")
+        barra.pack(fill="x")
+        ttk.Button(barra, text="🔑  Configura Credenziali Entratel",
+                   command=self.apri_credenziali).pack(side="left", padx=10, pady=8)
+        self.etichetta_dt = ttk.Label(
+            barra, text="", background="#e7edf3")
+        self.etichetta_dt.pack(side="left", padx=6)
 
         contenitore = ttk.Frame(self.radice, padding=16)
         contenitore.pack(fill="both", expand=True)
@@ -134,8 +151,21 @@ class ConvertitoreRccApp:
             riga_output, text="(predefinita: stessa cartella dei file .rcc)")
         self.etichetta_output.pack(side="left", padx=10)
 
-        # --- Passo 3: avvio conversione ---
-        ttk.Label(contenitore, text="3) Avvia la conversione",
+        # --- Passo 3: opzione decifratura automatica ---
+        ttk.Label(contenitore,
+                  text="3) Decifratura automatica dei file cifrati (Desktop Telematico)",
+                  style="Sezione.TLabel").pack(anchor="w")
+        riga_decifra = ttk.Frame(contenitore)
+        riga_decifra.pack(fill="x", pady=(4, 10))
+        self.check_decifra = ttk.Checkbutton(
+            riga_decifra,
+            text="Decifra automaticamente i file .rcc cifrati con il Desktop Telematico",
+            variable=self.var_auto_decifra,
+            command=self._cambia_auto_decifra)
+        self.check_decifra.pack(side="left")
+
+        # --- Passo 4: avvio conversione ---
+        ttk.Label(contenitore, text="4) Avvia la conversione",
                   style="Sezione.TLabel").pack(anchor="w")
         riga_avvio = ttk.Frame(contenitore)
         riga_avvio.pack(fill="x", pady=(4, 8))
@@ -176,6 +206,8 @@ class ConvertitoreRccApp:
 
         self._scrivi_log("Benvenuto! Seleziona uno o più file .rcc per iniziare.",
                          "info")
+        # Verifica all'avvio lo stato del Desktop Telematico e delle credenziali.
+        self._aggiorna_stato_dt()
 
     # ------------------------------------------------------------------ #
     # Gestione eventi dei pulsanti
@@ -210,6 +242,80 @@ class ConvertitoreRccApp:
             self._scrivi_log("Cartella di output impostata: {}".format(cartella),
                              "info")
 
+    # ------------------------------------------------------------------ #
+    # Credenziali e Desktop Telematico
+    # ------------------------------------------------------------------ #
+    def apri_credenziali(self):
+        """Apre la finestra di configurazione delle credenziali Entratel."""
+        if self.in_elaborazione:
+            return
+        FinestraCredenziali(self.radice)
+        # Dopo la chiusura aggiorniamo lo stato mostrato.
+        self.radice.wait_window  # noop: la finestra è modale
+        self._aggiorna_stato_dt()
+
+    def _aggiorna_stato_dt(self):
+        """Aggiorna l'etichetta di stato del Desktop Telematico/credenziali."""
+        installato = dt.desktop_telematico_installato()
+        ha_credenziali = cm.credenziali_presenti()
+
+        if installato:
+            testo_dt = "Desktop Telematico: rilevato"
+        else:
+            testo_dt = "Desktop Telematico: non rilevato"
+        testo_cred = "Credenziali: salvate" if ha_credenziali else "Credenziali: assenti"
+        self.etichetta_dt.config(text="{}  •  {}".format(testo_dt, testo_cred))
+
+    def _cambia_auto_decifra(self):
+        """Gestisce l'attivazione dell'opzione di decifratura automatica."""
+        if not self.var_auto_decifra.get():
+            return
+        # All'attivazione, verifichiamo i prerequisiti e informiamo l'utente.
+        if not dt.desktop_telematico_installato():
+            messagebox.showwarning(
+                "Desktop Telematico non rilevato",
+                "Il Desktop Telematico non è stato rilevato su questo computer.\n\n"
+                "La decifratura automatica funziona solo se il software ufficiale "
+                "dell'Agenzia delle Entrate è installato. Puoi comunque indicarne "
+                "il percorso nel file 'config_automazione.json'.\n\n"
+                "I file cifrati verranno comunque segnalati durante la conversione.")
+        elif not cm.credenziali_presenti():
+            if messagebox.askyesno(
+                    "Credenziali mancanti",
+                    "Per la decifratura automatica servono le credenziali Entratel.\n\n"
+                    "Vuoi configurarle adesso?"):
+                self.apri_credenziali()
+        self._aggiorna_stato_dt()
+
+    def _ottieni_credenziali_per_sessione(self):
+        """
+        Recupera le credenziali per l'elaborazione, chiedendo se necessario la
+        password principale (nel caso del file cifrato).
+
+        Returns:
+            dict|None: credenziali, oppure None se non disponibili/annullate.
+        """
+        if not cm.credenziali_presenti():
+            return None
+
+        # Se serve la password principale e non l'abbiamo ancora in memoria.
+        if cm.metodo_archiviazione() == "file" and self._password_principale is None:
+            master = simpledialog.askstring(
+                "Password principale",
+                "Inserisci la password principale per usare le credenziali salvate:",
+                show="•", parent=self.radice)
+            if not master:
+                return None
+            self._password_principale = master
+
+        try:
+            return cm.carica_credenziali(password_principale=self._password_principale)
+        except cm.CredenzialiError as errore:
+            # Password errata: azzeriamo per consentire un nuovo tentativo.
+            self._password_principale = None
+            messagebox.showerror("Errore credenziali", str(errore))
+            return None
+
     def avvia_conversione(self):
         """Avvia l'elaborazione in un thread separato."""
         if self.in_elaborazione:
@@ -219,6 +325,27 @@ class ConvertitoreRccApp:
                 "Nessun file selezionato",
                 "Seleziona almeno un file .rcc prima di avviare la conversione.")
             return
+
+        # Se la decifratura automatica è attiva, prepariamo le credenziali ORA
+        # (sul thread principale, perché può richiedere finestre di dialogo).
+        self._credenziali_sessione = None
+        if self.var_auto_decifra.get():
+            if not dt.desktop_telematico_installato():
+                if not messagebox.askyesno(
+                        "Desktop Telematico non rilevato",
+                        "Il Desktop Telematico non è stato rilevato.\n\n"
+                        "I file cifrati non potranno essere decifrati automaticamente.\n"
+                        "Vuoi proseguire comunque con i soli file non cifrati?"):
+                    return
+            else:
+                self._credenziali_sessione = self._ottieni_credenziali_per_sessione()
+                if self._credenziali_sessione is None:
+                    if not messagebox.askyesno(
+                            "Credenziali non disponibili",
+                            "Non sono disponibili credenziali valide per la "
+                            "decifratura automatica.\n\nVuoi proseguire comunque "
+                            "con i soli file non cifrati?"):
+                        return
 
         self.in_elaborazione = True
         self.pulsante_converti.config(state="disabled")
@@ -231,11 +358,26 @@ class ConvertitoreRccApp:
     # ------------------------------------------------------------------ #
     # Elaborazione (eseguita nel thread di lavoro)
     # ------------------------------------------------------------------ #
+    def _log_thread(self, messaggio, livello="info"):
+        """Callback di log utilizzabile dai moduli di automazione (thread-safe)."""
+        self.coda_messaggi.put(("log", messaggio, livello))
+
     def _elabora_file(self):
-        """Elabora tutti i file selezionati e genera i PDF."""
+        """Elabora tutti i file selezionati e genera i PDF.
+
+        Workflow in due fasi:
+          Fase 1 (eventuale): se un file .rcc è cifrato e la decifratura
+                  automatica è attiva, lo si decifra tramite il Desktop
+                  Telematico ottenendo un file .rel in chiaro.
+          Fase 2: estrazione dell'XML e generazione del PDF.
+        """
         totale = len(self.file_selezionati)
         riusciti = 0
         falliti = 0
+
+        auto_decifra = self.var_auto_decifra.get()
+        credenziali = getattr(self, "_credenziali_sessione", None)
+        sessione_dt = None  # sessione Desktop Telematico riutilizzabile
 
         self.coda_messaggi.put(("log",
                                 "Avvio conversione di {} file…".format(totale),
@@ -247,17 +389,69 @@ class ConvertitoreRccApp:
                 ("progresso", indice - 1, "Elaborazione {}/{}: {}".format(
                     indice, totale, nome)))
 
+            cartella = self.cartella_output or os.path.dirname(percorso)
+            if not os.path.isdir(cartella):
+                os.makedirs(cartella, exist_ok=True)
+
             try:
-                # 1) Estrazione del contenuto XML dal file .rcc
-                testo_xml = estrai_xml_da_rcc(percorso)
+                # --- Tentativo diretto: file non cifrato (.rel/XML/zip/gzip) ---
+                try:
+                    testo_xml = estrai_xml_da_rcc(percorso)
+                except RccEncryptedError as cifrato:
+                    # --- File CIFRATO ---
+                    if not (auto_decifra and credenziali):
+                        # Decifratura automatica non disponibile: segnaliamo.
+                        falliti += 1
+                        self.coda_messaggi.put(
+                            ("log", "⚠  {}: {}".format(nome, cifrato), "avviso"))
+                        if auto_decifra and not credenziali:
+                            self.coda_messaggi.put(
+                                ("log", "   → Credenziali non disponibili: "
+                                        "impossibile decifrare automaticamente.",
+                                 "avviso"))
+                        self.coda_messaggi.put(("progresso", indice, None))
+                        continue
 
-                # 2) Determinazione della cartella di output
-                cartella = self.cartella_output or os.path.dirname(percorso)
-                if not os.path.isdir(cartella):
-                    os.makedirs(cartella, exist_ok=True)
+                    # --- Fase 1: decifratura tramite Desktop Telematico ---
+                    self.coda_messaggi.put(
+                        ("log", "🔒 {} è cifrato: avvio decifratura con Desktop "
+                                "Telematico…".format(nome), "info"))
+                    try:
+                        percorso_rel, sessione_dt = dt.decifra_rcc(
+                            percorso, credenziali, cartella,
+                            log_callback=self._log_thread, sessione=sessione_dt)
+                    except dt.DesktopTelematicoNonInstallato as e:
+                        falliti += 1
+                        self.coda_messaggi.put(
+                            ("log", "✖  {}: {}".format(nome, e), "errore"))
+                        self.coda_messaggi.put(("progresso", indice, None))
+                        continue
+                    except dt.AutomazioneNonDisponibile as e:
+                        falliti += 1
+                        self.coda_messaggi.put(
+                            ("log", "✖  {}: {}".format(nome, e), "errore"))
+                        self.coda_messaggi.put(("progresso", indice, None))
+                        continue
+                    except dt.TimeoutAutomazione as e:
+                        falliti += 1
+                        self.coda_messaggi.put(
+                            ("log", "✖  {}: timeout decifratura: {}".format(nome, e),
+                             "errore"))
+                        self.coda_messaggi.put(("progresso", indice, None))
+                        continue
+                    except dt.DesktopTelematicoError as e:
+                        falliti += 1
+                        self.coda_messaggi.put(
+                            ("log", "✖  {}: errore automazione: {}".format(nome, e),
+                             "errore"))
+                        self.coda_messaggi.put(("progresso", indice, None))
+                        continue
+
+                    # Estrazione dal file .rel decifrato.
+                    testo_xml = estrai_xml_da_rcc(percorso_rel)
+
+                # --- Fase 2: generazione del PDF ---
                 percorso_pdf = costruisci_nome_pdf(percorso, cartella)
-
-                # 3) Generazione del PDF
                 genera_pdf_da_xml(testo_xml, percorso_pdf, nome)
 
                 riusciti += 1
@@ -265,10 +459,6 @@ class ConvertitoreRccApp:
                     ("log", "✔  {} → {}".format(nome, os.path.basename(percorso_pdf)),
                      "ok"))
 
-            except RccEncryptedError as errore:
-                falliti += 1
-                self.coda_messaggi.put(
-                    ("log", "⚠  {}: {}".format(nome, errore), "avviso"))
             except (RccExtractionError, PdfGenerationError) as errore:
                 falliti += 1
                 self.coda_messaggi.put(
@@ -280,6 +470,13 @@ class ConvertitoreRccApp:
                      "errore"))
 
             self.coda_messaggi.put(("progresso", indice, None))
+
+        # Chiusura dell'eventuale sessione Desktop Telematico.
+        if sessione_dt is not None:
+            try:
+                sessione_dt.chiudi()
+            except Exception:
+                pass
 
         # Riepilogo finale
         self.coda_messaggi.put(("fine", riusciti, falliti))
@@ -354,6 +551,12 @@ class ConvertitoreRccApp:
 
 
 def main():
+    # Crea il file di configurazione predefinito dell'automazione, se assente,
+    # così l'utente può personalizzarlo facilmente.
+    try:
+        dt.salva_config_predefinita()
+    except Exception:
+        pass
     radice = tk.Tk()
     ConvertitoreRccApp(radice)
     radice.mainloop()

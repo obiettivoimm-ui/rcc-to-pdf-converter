@@ -1,0 +1,29 @@
+{
+  "percorsi_windows": [
+    "C:\\DesktopTelematico\\DesktopTelematico.exe",
+    "{prog}\\DesktopTelematico\\DesktopTelematico.exe",
+    "{prog86}\\DesktopTelematico\\DesktopTelematico.exe",
+    "{home}\\DesktopTelematico\\DesktopTelematico.exe",
+    "C:\\Program Files\\Desktop Telematico\\DesktopTelematico.exe"
+  ],
+  "percorsi_macos": [
+    "/Applications/DesktopTelematico.app",
+    "{home}/Applications/DesktopTelematico.app"
+  ],
+  "percorsi_linux": [
+    "{home}/DesktopTelematico/DesktopTelematico",
+    "/opt/DesktopTelematico/DesktopTelematico",
+    "/usr/local/DesktopTelematico/DesktopTelematico"
+  ],
+  "titolo_finestra": ".*Desktop Telematico.*",
+  "titolo_finestra_entratel": ".*Entratel.*",
+  "attesa_avvio_app": 40,
+  "attesa_login": 30,
+  "attesa_decifratura": 120,
+  "pausa_tra_azioni": 1.5,
+  "estensioni_output": [
+    ".rel",
+    ".rel.p7m"
+  ],
+  "modalita": "auto"
+}
