@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ricevuta>
+  <Protocollo numero="2024010112345678" data="2024-01-01"/>
+  <Mittente codiceFiscale="RSSMRA80A01H501U">Mario Rossi</Mittente>
+  <Documento>
+    <Tipo>Dichiarazione Redditi</Tipo>
+    <NumeroDocumenti>3</NumeroDocumenti>
+    <Esito>Accolto</Esito>
+  </Documento>
+</Ricevuta>
