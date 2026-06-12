@@ -1,16 +1,49 @@
 # Convertitore RCC → PDF
 
-Applicazione con interfaccia grafica (in italiano) per convertire le ricevute
-**`.rcc`** dell'**Agenzia delle Entrate** in comodi file **PDF** leggibili.
+> Applicazione desktop con interfaccia grafica (in italiano) per convertire le
+> ricevute **`.rcc`** dell'**Agenzia delle Entrate** in comodi file **PDF**
+> leggibili, con decifratura automatica tramite il **Desktop Telematico**.
+
+![Python](https://img.shields.io/badge/Python-3.8%2B-3776AB?logo=python&logoColor=white)
+![Piattaforme](https://img.shields.io/badge/Piattaforme-Windows%20%7C%20macOS%20%7C%20Linux-informational)
+![Interfaccia](https://img.shields.io/badge/GUI-Tkinter-orange)
+![Licenza](https://img.shields.io/badge/Licenza-MIT-green)
+![Lingua](https://img.shields.io/badge/Lingua-Italiano-blueviolet)
+![PR welcome](https://img.shields.io/badge/PR-benvenute-brightgreen)
 
 Il programma estrae il contenuto XML contenuto nel file `.rcc`, lo formatta in
 modo ordinato e genera un PDF per ciascun file elaborato, con una tabella
 riepilogativa dei dati principali e il contenuto XML completo.
 
-Da questa versione il programma include anche l'**automazione del Desktop
-Telematico**: può decifrare automaticamente i file `.rcc` cifrati usando le
-credenziali Entratel salvate, per poi convertirli in PDF — tutto in un unico
-flusso.
+Include anche l'**automazione del Desktop Telematico**: può decifrare
+automaticamente i file `.rcc` cifrati usando le credenziali Entratel salvate,
+per poi convertirli in PDF — tutto in un unico flusso.
+
+### 🖼️ Anteprima dell'interfaccia
+
+| Finestra principale | Configurazione credenziali |
+|:---:|:---:|
+| ![Finestra principale](docs/screenshot_principale.png) | ![Configurazione credenziali](docs/screenshot_credenziali.png) |
+
+---
+
+## 📑 Indice
+
+- [Informazione importante sui file .rcc](#️-informazione-importante-sui-file-rcc)
+- [Requisiti](#-requisiti)
+- [Installazione](#️-installazione)
+- [Come si usa](#️-come-si-usa)
+- [Configurazione delle credenziali Entratel](#-configurazione-delle-credenziali-entratel)
+- [Come funziona la decifratura automatica](#️-come-funziona-la-decifratura-automatica)
+- [Cosa contiene il PDF generato](#-cosa-contiene-il-pdf-generato)
+- [Struttura del progetto](#-struttura-del-progetto)
+- [Sicurezza e privacy](#-sicurezza-e-privacy)
+- [Domande frequenti](#-domande-frequenti)
+- [Risoluzione dei problemi](#-risoluzione-dei-problemi)
+- [Limitazioni e note importanti](#-limitazioni-e-note-importanti)
+- [Contributi](#-contributi)
+- [Licenza](#-licenza)
+- [Contatti](#-contatti)
 
 ---
 
@@ -212,6 +245,29 @@ rcc_to_pdf_converter/
 
 ---
 
+## 🔒 Sicurezza e privacy
+
+La protezione dei tuoi dati è una priorità di questo progetto:
+
+- **Tutto resta sul tuo computer.** L'elaborazione dei file `.rcc` e la
+  generazione dei PDF avvengono interamente in locale: **non è richiesto alcun
+  collegamento a Internet** e nessun dato viene mai trasmesso a server esterni.
+- **Credenziali Entratel al sicuro.** Le credenziali dell'ambiente di sicurezza
+  vengono salvate preferibilmente nel **portachiavi del sistema operativo**
+  (Gestione credenziali di Windows, Portachiavi di macOS, keyring di Linux).
+  Se il portachiavi non è disponibile, vengono memorizzate in un **file cifrato
+  con AES** protetto da una password principale scelta da te. La password non
+  viene mai salvata in chiaro.
+- **Niente dati sensibili nel repository.** Il file `.gitignore` esclude
+  credenziali, file cifrati (`*.enc`), configurazioni locali, ricevute reali
+  (`*.rel`, `*.rel.p7m`) e i PDF generati. I file in `test_samples/` contengono
+  **esclusivamente dati di esempio fittizi**.
+- **Consiglio.** Per la massima sicurezza, utilizza il salvataggio nel
+  portachiavi di sistema ed evita di condividere il file di configurazione o
+  eventuali file cifrati delle credenziali.
+
+---
+
 ## ❓ Domande frequenti
 
 **Il programma mi dice che il file è "cifrato". Cosa faccio?**
@@ -246,19 +302,47 @@ nessuna — nella stessa cartella dei file `.rcc`.
 
 ---
 
-## 📝 Note
+## 🚧 Limitazioni e note importanti
 
-- Questo software è uno strumento di utilità indipendente e **non è affiliato**
-  all'Agenzia delle Entrate.
-- Non sono richiesti collegamenti a Internet: l'elaborazione avviene
-  interamente sul proprio computer.
-- **Privacy e sicurezza**: le credenziali Entratel restano sul tuo computer
-  (portachiavi di sistema o file cifrato) e non vengono mai trasmesse. Per la
-  massima sicurezza è consigliato il salvataggio nel portachiavi del sistema
-  operativo.
-- **Affidabilità dell'automazione**: l'automazione del Desktop Telematico è
-  pienamente supportata su **Windows**. Trattandosi di un'applicazione di terze
-  parti, in alcune versioni potrebbe essere necessario adattare i parametri in
-  `config_automazione.json` o completare manualmente alcuni passaggi: in tal
-  caso il programma rileva comunque il file `.rel` prodotto e prosegue con la
+- Questo software è uno strumento di utilità **indipendente** e **non è
+  affiliato** all'Agenzia delle Entrate né da essa approvato.
+- L'**automazione del Desktop Telematico** è pienamente supportata su
+  **Windows** (tramite `pywinauto`). Il Desktop Telematico è un'applicazione
+  Java di terze parti la cui interfaccia può variare tra le versioni: in alcuni
+  casi potrebbe essere necessario adattare i parametri in
+  `config_automazione.json` o completare manualmente alcuni passaggi. Anche in
+  questi casi il programma rileva il file `.rel` prodotto e prosegue con la
   conversione in PDF.
+- La decifratura dei file cifrati richiede un **ambiente di sicurezza Entratel**
+  già configurato sul computer.
+
+---
+
+## 🤝 Contributi
+
+I contributi sono benvenuti! Se vuoi migliorare il progetto:
+
+1. Esegui il **fork** del repository.
+2. Crea un **branch** dedicato (`git checkout -b mia-modifica`).
+3. Applica le modifiche e fai il **commit** con un messaggio chiaro.
+4. Apri una **Pull Request** descrivendo la modifica proposta.
+
+Per segnalare bug o proporre nuove funzionalità, apri una **Issue** descrivendo
+il problema (sistema operativo, versione di Python, messaggio di errore e
+passaggi per riprodurlo). **Non includere mai dati personali o ricevute reali**
+nelle segnalazioni.
+
+---
+
+## 📄 Licenza
+
+Distribuito con licenza **MIT**. Sei libero di usare, modificare e ridistribuire
+il software, anche per scopi commerciali, mantenendo l'avviso di copyright.
+Vedi il file [`LICENSE`](LICENSE) per il testo completo.
+
+---
+
+## 📬 Contatti
+
+Per domande, segnalazioni o suggerimenti utilizza la sezione **Issues** del
+repository GitHub. Le Pull Request sono sempre benvenute.

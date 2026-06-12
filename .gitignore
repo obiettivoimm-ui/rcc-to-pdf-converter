@@ -1,8 +1,65 @@
-__pycache__/
-*.pyc
-test_output/
-*.pdf
+# ============================================================
+#  .gitignore - Convertitore RCC -> PDF
+# ============================================================
 
-# Dati sensibili (le credenziali sono salvate nella home utente,
-# in ~/.convertitore_rcc, non nel progetto)
+# --- Cache e file compilati di Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# --- Ambienti virtuali ---
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# --- Distribuzione / packaging ---
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ============================================================
+#  DATI SENSIBILI - NON COMMITTARE MAI
+# ============================================================
+# File delle credenziali Entratel cifrate (salvate nella home utente,
+# in ~/.convertitore_rcc, ma escluse anche qui per sicurezza)
 credenziali.enc
+*.enc
+metodo.json
+
+# Eventuale cartella di configurazione locale dell'utente
+.convertitore_rcc/
+
+# ============================================================
+#  File generati a runtime / di test
+# ============================================================
+# PDF generati dalla conversione
+*.pdf
+# File decifrati prodotti dal Desktop Telematico
+*.rel
+*.rel.p7m
+# Cartelle di output dei test
+test_output/
+output/
+tmp/
+temp/
+
+# ============================================================
+#  File di sistema operativo / editor
+# ============================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# ============================================================
+#  File interni della piattaforma (da non pubblicare)
+# ============================================================
+.abacus.donotdelete
